@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>高校图书馆管理系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css" />
+    <style>
+        body { font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', sans-serif; background-color: #f5f7fa; padding: 20px; }
+        .header { background: #fff; padding: 20px; margin-bottom: 20px; border-radius: 4px; box-shadow: 0 2px 12px 0 rgba(0,0,0,0.1); }
+        .content { background: #fff; padding: 20px; border-radius: 4px; box-shadow: 0 2px 12px 0 rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="header">
+            <h2>📚 高校图书馆管理系统 (AI辅助版)</h2>
+        </div>
+
+        <div class="content">
+            <el-row :gutter="20" style="margin-bottom: 20px;">
+                <el-col :span="8">
+                    <el-input v-model="keyword" placeholder="请输入书名进行查询" clearable @clear="fetchBooks">
+                        <template #append>
+                            <el-button @click="fetchBooks">搜索</el-button>
+                        </template>
+                    </el-input>
+                </el-col>
+            </el-row>
+
+            <el-table :data="books" style="width: 100%" stripe border>
+                <el-table-column prop="id" label="ID" width="80"></el-table-column>
+                <el-table-column prop="title" label="书名"></el-table-column>
+                <el-table-column prop="author" label="作者"></el-table-column>
+                <el-table-column prop="isbn" label="ISBN"></el-table-column>
+                <el-table-column prop="stock" label="当前库存" width="120">
+                    <template #default="scope">
+                        <el-tag :type="scope.row.stock > 0 ? 'success' : 'danger'">
+                            {{ scope.row.stock }} 本
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" width="150">
+                    <template #default="scope">
+                        <el-button size="small" type="primary" 
+                                   @click="handleBorrow(scope.row)" 
+                                   :disabled="scope.row.stock <= 0">
+                            借阅
+                        </el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/vue@3"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <script src="https://unpkg.com/@element-plus/icons-vue"></script>
+    
+    <script>
+        const { createApp, ref, onMounted } = Vue;
+
+        const app = createApp({
+            setup() {
+                const books = ref([]);
+                const keyword = ref('');
+                // 你的后端地址
+                const apiUrl = 'http://localhost:8080/api/books';
+
+                const fetchBooks = async () => {
+                    try {
+                        let url = apiUrl;
+                        if (keyword.value) {
+                            url += `?keyword=${keyword.value}`;
+                        }
+                        const response = await fetch(url);
+                        books.value = await response.json();
+                    } catch (error) {
+                        console.error(error);
+                        // 如果后端没开，这里会提示
+                        ElementPlus.ElMessage.error('连接后端失败，请确保Java程序正在运行！');
+                    }
+                };
+
+                const handleBorrow = async (book) => {
+                    try {
+                        const res = await fetch(`${apiUrl}/${book.id}/borrow`, { method: 'POST' });
+                        const result = await res.text();
+                        if (result === 'success') {
+                            ElementPlus.ElMessage.success(`《${book.title}》借阅成功！`);
+                            // 刷新列表更新库存
+                            fetchBooks(); 
+                        } else {
+                            ElementPlus.ElMessage.warning(result);
+                        }
+                    } catch (error) {
+                        ElementPlus.ElMessage.error('操作失败');
+                    }
+                };
+
+                onMounted(() => {
+                    fetchBooks();
+                });
+
+                return { books, keyword, fetchBooks, handleBorrow };
+            }
+        });
+
+        app.use(ElementPlus);
+        app.mount('#app');
+    </script>
+</body>
+</html>
